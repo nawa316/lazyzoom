@@ -1,0 +1,78 @@
+name: build
+
+on:
+  push:
+    branches: [main]
+    tags: ["v*"]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      # Toolchain tanpa Gradle: aapt + dx dari build-tools 30.0.3,
+      # android.jar API 25 dari platform resmi Google.
+      - name: Siapkan aapt, dx, dan android.jar (API 25)
+        run: |
+          set -euo pipefail
+          curl -fsSLo "$RUNNER_TEMP/bt.zip" \
+            https://dl.google.com/android/repository/build-tools_r30.0.3-linux.zip
+          unzip -q "$RUNNER_TEMP/bt.zip" -d "$RUNNER_TEMP/bt"
+          BT_DIR="$(dirname "$(find "$RUNNER_TEMP/bt" -maxdepth 2 -name aapt | head -1)")"
+          echo "AAPT_DIR=$BT_DIR" >> "$GITHUB_ENV"
+
+          curl -fsSLo "$RUNNER_TEMP/p25.zip" \
+            https://dl.google.com/android/repository/platform-25_r03.zip
+          unzip -q -j "$RUNNER_TEMP/p25.zip" 'android-7.1.1/android.jar' -d "$RUNNER_TEMP/p25"
+          echo "ANDROID_JAR=$RUNNER_TEMP/p25/android.jar" >> "$GITHUB_ENV"
+
+          "$BT_DIR/aapt" version
+          test -x "$BT_DIR/dx"
+
+      - name: Siapkan keystore (dari secret, kalau ada)
+        env:
+          KS_B64: ${{ secrets.LAZY_KS_B64 }}
+        run: |
+          set -euo pipefail
+          if [ -n "${KS_B64:-}" ]; then
+            printf '%s' "$KS_B64" | base64 -d > lazyzoom.jks
+            echo "keystore dari secret LAZY_KS_B64"
+          else
+            echo "secret kosong -> build.sh akan membuat keystore sementara"
+          fi
+
+      - name: Build APK
+        env:
+          KS_PASS: ${{ secrets.LAZY_KS_PASS }}
+          KS_ALIAS: ${{ secrets.LAZY_KS_ALIAS }}
+        run: |
+          set -euo pipefail
+          export PATH="$AAPT_DIR:$PATH"
+          chmod +x build.sh
+          ./build.sh
+          ls -lh LazyZoom.apk
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: LazyZoom-apk
+          path: LazyZoom.apk
+          if-no-files-found: error
+
+      - name: Buat GitHub Release (saat tag v*)
+        if: startsWith(github.ref, 'refs/tags/v')
+        uses: softprops/action-gh-release@v2
+        with:
+          files: LazyZoom.apk
+          generate_release_notes: true
+          fail_on_unmatched_files: true

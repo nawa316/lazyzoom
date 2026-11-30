@@ -1,5 +1,8 @@
 # LazyZoom
 
+[![build](https://github.com/nawa316/lazyzoom/actions/workflows/build.yml/badge.svg)](https://github.com/nawa316/lazyzoom/actions/workflows/build.yml)
+[![release](https://img.shields.io/github/v/release/nawa316/lazyzoom)](https://github.com/nawa316/lazyzoom/releases/latest)
+
 Auto join & auto leave Zoom — plus rekam layar — di Android, **tanpa root**.
 Dibuat supaya tablet tua (diuji di Samsung SM-P355, Android 7.1.1) bisa masuk
 kajian jam 03:30 sendiri, merekam, lalu keluar sendiri.
@@ -21,6 +24,11 @@ Aplikasi otomasi Android biasanya butuh root. LazyZoom tidak: ia memakai jalur
 resmi Android — `AccessibilityService` untuk menekan tombol, `AlarmManager`
 untuk jadwal, dan `MediaProjection` untuk rekam layar.
 
+## Unduh
+
+APK siap pakai: halaman [Releases](https://github.com/nawa316/lazyzoom/releases/latest)
+(dibangun otomatis oleh GitHub Actions saat tag `v*` di-push).
+
 ## Build tanpa Android Studio
 
 Butuh Termux (atau Linux dengan paket setara):
@@ -38,6 +46,20 @@ unzip -p platform-25_r03.zip android-7.1.1/android.jar > ~/android/android-25.ja
 
 `build.sh` memakai 5 alat: `aapt`, `javac`, `dx`, `aapt add`, `jarsigner`.
 Tidak ada Gradle, AndroidX, atau dependency apa pun — `classes.dex` hanya ±56 KB.
+
+Lokasi `android.jar` bisa dioverride: `ANDROID_JAR=/path/android.jar ./build.sh`.
+Keystore juga: `KS_FILE`, `KS_PASS`, `KS_ALIAS`.
+
+## CI (GitHub Actions)
+
+`.github/workflows/build.yml` menjalankan hal yang sama di `ubuntu-latest`:
+mengunduh build-tools 30.0.3 (berisi `aapt` + `dx`) dan `android.jar` API 25,
+lalu `./build.sh`. Setiap push menghasilkan artifact **LazyZoom-apk**; setiap
+tag `v*` otomatis membuat GitHub Release dengan APK terlampir.
+
+Keystore rilis disimpan di repository secrets (`LAZY_KS_B64`, `LAZY_KS_PASS`,
+`LAZY_KS_ALIAS`) supaya tanda tangan tetap sama antar rilis — sehingga update
+bisa dipasang di atas versi lama.
 
 > Catatan: `aapt` (libutils) butuh `ANDROID_DATA=/data` dan `ANDROID_ROOT=/system`;
 > `build.sh` sudah mengeset keduanya.
