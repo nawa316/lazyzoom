@@ -1,0 +1,17 @@
+# Build output
+build/
+*.apk
+*.dex
+
+# Signing (jangan pernah commit)
+*.jks
+*.keystore
+keystore.jks
+
+# Sampah editor / OS
+.idea/
+*.iml
+.gradle/
+local.properties
+.DS_Store
+t.apk
